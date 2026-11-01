@@ -1,0 +1,387 @@
+{
+  "info": {
+    "_postman_id": "d6f1cbb0-4fc6-4b6f-91bb-7cde6e7c9f3b",
+    "name": "Lesto - Demo completa de encomenda",
+    "description": "Fluxo ponta-a-ponta: autenticação, criação, checkout Stripe, atribuição ao estafeta, rota, recolha e entrega. Configure as variáveis de ambiente antes de executar. Depois do checkout, abra checkoutUrl num browser, pague com um cartão Stripe de teste e garanta que o webhook chega ao Payment Service antes de executar a verificação do pagamento.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "clienteEmail", "value": "" },
+    { "key": "clientePassword", "value": "" },
+    { "key": "gestorEmail", "value": "" },
+    { "key": "gestorPassword", "value": "" },
+    { "key": "estafetaEmail", "value": "" },
+    { "key": "estafetaPassword", "value": "" },
+    { "key": "clienteToken", "value": "" },
+    { "key": "gestorToken", "value": "" },
+    { "key": "estafetaToken", "value": "" },
+    { "key": "clienteId", "value": "" },
+    { "key": "estafetaId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "paymentId", "value": "" },
+    { "key": "checkoutUrl", "value": "" },
+    { "key": "originPointId", "value": "" },
+    { "key": "destinationPointId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Autenticação e preparação",
+      "item": [
+        {
+          "name": "Login cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login do cliente concluído', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.token).to.be.a('string').and.not.empty;",
+                  "pm.environment.set('clienteToken', body.token);",
+                  "const encodedClaims = body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "const claims = JSON.parse(atob(encodedClaims));",
+                  "pm.environment.set('clienteId', claims.sub);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login gestor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login do gestor concluído', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.token).to.be.a('string').and.not.empty;",
+                  "pm.environment.set('gestorToken', body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{gestorEmail}}\",\n  \"password\": \"{{gestorPassword}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Login estafeta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login do estafeta concluído', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.token).to.be.a('string').and.not.empty;",
+                  "pm.environment.set('estafetaToken', body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{estafetaEmail}}\",\n  \"password\": \"{{estafetaPassword}}\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "Obter ID do estafeta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estafeta encontrado', () => pm.response.to.have.status(200));",
+                  "const courier = pm.response.json().find(u => u.role && u.role.toLowerCase() === 'estafeta' && u.email.toLowerCase() === pm.variables.get('estafetaEmail').toLowerCase());",
+                  "pm.expect(courier, 'estafetaEmail tem de corresponder a uma conta seed com role Estafeta').to.exist;",
+                  "pm.environment.set('estafetaId', courier.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{gestorToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/users?role=Estafeta", "host": ["{{baseUrl}}"], "path": ["api", "users"], "query": [{ "key": "role", "value": "Estafeta" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Criar encomenda",
+      "item": [
+        {
+          "name": "Obter pontos de catálogo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Pontos de catálogo disponíveis', () => pm.response.to.have.status(200));",
+                  "const points = pm.response.json();",
+                  "pm.expect(points.length, 'o catálogo precisa de pelo menos dois pontos').to.be.at.least(2);",
+                  "pm.environment.set('originPointId', points[0].id);",
+                  "pm.environment.set('destinationPointId', points[1].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{clienteToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/points", "host": ["{{baseUrl}}"], "path": ["api", "points"] }
+          }
+        },
+        {
+          "name": "Criar encomenda",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Encomenda criada', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.orderId).to.be.a('string').and.not.empty;",
+                  "pm.expect(body.price).to.be.a('number');",
+                  "pm.environment.set('orderId', body.orderId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clienteToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originPointId\": \"{{originPointId}}\",\n  \"destinationPointId\": \"{{destinationPointId}}\",\n  \"weight\": 2.5,\n  \"type\": \"Documentos\",\n  \"recipientData\": \"Destinatário Demo, Rua de Santa Catarina 100, Porto\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+          }
+        },
+        {
+          "name": "Confirmar encomenda pendente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Encomenda está pendente e por pagar', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.id).to.eql(pm.variables.get('orderId'));",
+                  "pm.expect(body.status).to.eql('Pending');",
+                  "pm.expect(body.paymentStatus).to.eql('Unpaid');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{clienteToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Pagamento Stripe",
+      "item": [
+        {
+          "name": "Criar checkout Stripe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Checkout criado', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.orderId).to.eql(pm.variables.get('orderId'));",
+                  "pm.expect(body.checkoutUrl).to.match(/^https:\\/\\/checkout\\.stripe\\.com\\//);",
+                  "pm.environment.set('paymentId', body.paymentId);",
+                  "pm.environment.set('checkoutUrl', body.checkoutUrl);",
+                  "console.log('Abra checkoutUrl num browser, pague com 4242 4242 4242 4242 e aguarde o webhook.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{clienteToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/payments/checkout", "host": ["{{baseUrl}}"], "path": ["api", "payments", "checkout"] }
+          }
+        },
+        {
+          "name": "Confirmar pagamento (executar depois do Stripe)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Pagamento consultado', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.orderId).to.eql(pm.variables.get('orderId'));",
+                  "pm.expect(body.status, 'o checkout Stripe tem de estar pago e o webhook processado').to.eql('Paid');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{clienteToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/payments/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["api", "payments", "{{orderId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Atribuição e entrega",
+      "item": [
+        {
+          "name": "Atribuir encomenda ao estafeta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Encomenda atribuída', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().message).to.include('atribuída');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{gestorToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"courierId\": \"{{estafetaId}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}/assign", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}", "assign"] }
+          }
+        },
+        {
+          "name": "Consultar rota otimizada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rota otimizada disponível', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.stops).to.be.an('array').and.not.empty;",
+                  "pm.expect(body.stops[0].type).to.eql('Recolha');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{estafetaToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/routes/optimized", "host": ["{{baseUrl}}"], "path": ["api", "routes", "optimized"] }
+          }
+        },
+        {
+          "name": "Recolher encomenda",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Encomenda em trânsito', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().message).to.include('trânsito');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{estafetaToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}/pickup", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}", "pickup"] }
+          }
+        },
+        {
+          "name": "Entregar encomenda",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Encomenda entregue', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().message).to.include('entregue');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{estafetaToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}/deliver", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}", "deliver"] }
+          }
+        },
+        {
+          "name": "Confirmar estado final",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado final Delivered/Paid', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql('Delivered');",
+                  "pm.expect(body.paymentStatus).to.eql('Paid');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{clienteToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{orderId}}"] }
+          }
+        }
+      ]
+    }
+  ]
+}

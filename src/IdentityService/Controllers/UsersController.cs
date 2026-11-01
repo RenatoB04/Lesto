@@ -23,9 +23,19 @@ public class UsersController : ControllerBase
 
     // GET /api/users?role=Estafeta
     [HttpGet]
-    [Authorize(Roles = "Administrador, Gestor")]
     public async Task<IActionResult> GetUsers([FromQuery] string? role)
     {
+        if (!User.IsInRole("Administrador") && !User.IsInRole("Gestor"))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Acesso proibido",
+                Detail = "O utilizador autenticado não tem permissão para listar utilizadores.",
+                Instance = HttpContext.Request.Path
+            });
+        }
+
         var users = await _userManager.Users.ToListAsync();
         var userDtos = new List<UserDto>();
 

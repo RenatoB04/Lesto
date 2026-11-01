@@ -1,0 +1,341 @@
+{
+  "info": {
+    "_postman_id": "f7a9a0f4-4a80-4a9f-b6d1-1f93a0d4c2b1",
+    "name": "Lesto - Error and rejection scenarios",
+    "description": "Short collection for demonstrating authentication errors, authorization rules, validation errors, missing resources and order rejection. Select the Lesto - Local environment before running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "errorOrderId",
+      "value": ""
+    },
+    {
+      "key": "originPointId",
+      "value": ""
+    },
+    {
+      "key": "destinationPointId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Invalid login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid credentials are rejected', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"invalid-user@lesto.local\",\n  \"password\": \"wrong-password\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        }
+      }
+    },
+    {
+      "name": "02 - Client cannot list users",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Client access is forbidden', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Forbidden response includes an error message', () => {",
+              "  pm.expect(body.title).to.eql('Acesso proibido');",
+              "  pm.expect(body.detail).to.include('não tem permissão');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/users?role=Estafeta",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "users"
+          ],
+          "query": [
+            {
+              "key": "role",
+              "value": "Estafeta"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "03 - Invalid geocoding request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid address is rejected', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/geocode",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "geocode"
+          ]
+        }
+      }
+    },
+    {
+      "name": "04 - Missing order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing order returns Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_gestor}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/00000000-0000-0000-0000-000000000000",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "00000000-0000-0000-0000-000000000000"
+          ]
+        }
+      }
+    },
+    {
+      "name": "05 - Get catalog points",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Catalog points are available', () => pm.response.to.have.status(200));",
+              "const points = pm.response.json();",
+              "pm.expect(points.length).to.be.at.least(2);",
+              "pm.collectionVariables.set('originPointId', points[0].id);",
+              "pm.collectionVariables.set('destinationPointId', points[1].id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/points",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "points"
+          ]
+        }
+      }
+    },
+    {
+      "name": "06 - Create order for rejection",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Order created in Pending state', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.expect(body.orderId).to.be.a('string').and.not.empty;",
+              "pm.collectionVariables.set('errorOrderId', body.orderId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_cliente}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originPointId\": \"{{originPointId}}\",\n  \"destinationPointId\": \"{{destinationPointId}}\",\n  \"weight\": 1,\n  \"type\": \"Documentos\",\n  \"recipientData\": \"Error Demo, Rua de Santa Catarina 100, Porto\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders"
+          ]
+        }
+      }
+    },
+    {
+      "name": "07 - Reject pending order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pending order is rejected', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().message).to.include('rejeitada');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_gestor}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Dados de entrega inválidos para esta demonstração.\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{errorOrderId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{errorOrderId}}",
+            "reject"
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 - Reject already rejected order",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Rejected order cannot be rejected again', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token_gestor}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Tentativa repetida para demonstrar a regra de estado.\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/orders/{{errorOrderId}}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "orders",
+            "{{errorOrderId}}",
+            "reject"
+          ]
+        }
+      }
+    }
+  ]
+}
