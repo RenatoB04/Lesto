@@ -4,18 +4,22 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-Env.TraversePath().Load();
+Env.NoClobber().TraversePath().Load();
 
-var dbUser = Environment.GetEnvironmentVariable("POSTGRES_USER");
-var dbPass = Environment.GetEnvironmentVariable("POSTGRES_PASSWORD");
+var dbUser = Environment.GetEnvironmentVariable("POSTGRES_USER")
+    ?? throw new InvalidOperationException("POSTGRES_USER não está definida.");
 
-// Se a variável DB_HOST existir (no Docker), usa-a. Caso contrário, usa "localhost" (desenvolvimento local).
-var dbHost = Environment.GetEnvironmentVariable("DB_HOST") ?? "localhost";
+var dbPass = Environment.GetEnvironmentVariable("POSTGRES_PASSWORD")
+    ?? throw new InvalidOperationException("POSTGRES_PASSWORD não está definida.");
+
+var dbHost = Environment.GetEnvironmentVariable("DB_HOST")
+    ?? throw new InvalidOperationException("DB_HOST não está definida.");
 
 var connectionString = $"Host={dbHost};Database=identitydb;Username={dbUser};Password={dbPass}";
 
@@ -93,7 +97,8 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<AppDbContext>("database", tags: new[] { "ready" });
 
 var app = builder.Build();
 
@@ -104,7 +109,13 @@ app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Lesto Ident
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
-app.MapHealthChecks("/health/live");
+app.MapHealthChecks("/health/live",
+    new HealthCheckOptions { Predicate = _ => false })
+    .AllowAnonymous();
+
+app.MapHealthChecks("/health/ready",
+    new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") })
+    .AllowAnonymous();
 
 // Aplicar migrações e seed automaticamente
 using (var scope = app.Services.CreateScope())

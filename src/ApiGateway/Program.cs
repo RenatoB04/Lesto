@@ -1,5 +1,6 @@
 using DotNetEnv;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -59,6 +60,12 @@ app.UseAuthorization();
 
 // Mapear o Gateway
 app.MapReverseProxy();
-app.MapHealthChecks("/health/live");
+app.MapHealthChecks("/health/live",
+    new HealthCheckOptions { Predicate = _ => false })
+    .AllowAnonymous();
+
+app.MapHealthChecks("/health/ready",
+    new HealthCheckOptions { Predicate = _ => false })
+    .AllowAnonymous();
 
 app.Run();

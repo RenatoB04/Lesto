@@ -1,0 +1,21 @@
+BEFORE
+
+C:\Users\Legion\Lesto>docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+REPOSITORY                TAG         SIZE
+docker-payment-service    latest      362MB
+docker-identity-service   latest      356MB
+lesto-order-service       latest      356MB
+docker-api-gateway        latest      344MB
+nodered/node-red          latest      1.03GB
+emqx                      latest      364MB
+docker-order-service      latest      354MB
+postgres                  17-alpine   424MB
+
+
+AFTER
+
+C:\Users\Legion\Lesto>docker images lesto-order*
+                                                                                                    i Info →   U  In Use
+IMAGE                        ID             DISK USAGE   CONTENT SIZE   EXTRA
+lesto-order-service:latest   0c900519faf6        356MB          102MB    U
+lesto-order:sdk              4f5c2eb63823       1.83GB          554MB
