@@ -7,7 +7,7 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 // Carregar o ficheiro .env da raiz do projeto
-Env.TraversePath().Load();
+Env.NoClobber().TraversePath().Load();
 
 // Configurar Autenticação JWT (Igual ao Identity)
 var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET");
@@ -15,6 +15,12 @@ if (string.IsNullOrWhiteSpace(jwtSecret))
 {
     throw new InvalidOperationException("JWT_SECRET não está definida.");
 }
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+    ?? throw new InvalidOperationException("Jwt:Issuer não está configurado.");
+
+var jwtAudience = builder.Configuration["Jwt:Audience"]
+    ?? throw new InvalidOperationException("Jwt:Audience não está configurado.");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -29,8 +35,8 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = builder.Configuration["Jwt:Issuer"],
-        ValidAudience = builder.Configuration["Jwt:Audience"],
+        ValidIssuer = jwtIssuer,
+        ValidAudience = jwtAudience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
     };
 });
@@ -42,9 +48,12 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddHealthChecks();
 
-// Adicionar o YARP lendo do appsettings.json
 builder.Services.AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
+    .ConfigureHttpClient((context, handler) =>
+    {
+        handler.PooledConnectionLifetime = TimeSpan.FromSeconds(30);
+    });
 
 var app = builder.Build();
 
