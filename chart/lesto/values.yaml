@@ -1,0 +1,134 @@
+nameOverride: ""
+fullnameOverride: ""
+
+gateway:
+  replicaCount: 1
+  image:
+    # Replace "utilizador" with the Docker registry namespace that owns the image.
+    repository: utilizador/lesto-gateway
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: NodePort
+    port: 8080
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  env: {}
+
+identity:
+  replicaCount: 1
+  image:
+    repository: utilizador/lesto-identity
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  env: {}
+
+order:
+  replicaCount: 2
+  image:
+    repository: utilizador/lesto-order
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  env: {}
+
+# Scaffold for the AI Orchestrator; no corresponding service exists in the source yet.
+orchestrator:
+  replicaCount: 1
+  image:
+    repository: utilizador/lesto-orchestrator
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+  env: {}
+
+postgres:
+  replicaCount: 1
+  image:
+    repository: postgres
+    tag: "17"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 5432
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  env: {}
+
+# Non-sensitive configuration. These values assume a release named "lesto" and
+# the corresponding service names; update them if those names change.
+config:
+  ASPNETCORE_HTTP_PORTS: "8080"
+  DB_HOST: lesto-postgres
+  IDENTITY_API_URL: http://lesto-identity:8080
+  OSRM_BASE_URL: https://router.project-osrm.org
+  NOMINATIM_BASE_URL: https://nominatim.openstreetmap.org
+  Jwt__Issuer: LestoIdentityService
+  Jwt__Audience: LestoApiGateway
+  ReverseProxy__Clusters__identity-cluster__Destinations__destination1__Address: http://lesto-identity:8080
+  ReverseProxy__Clusters__order-cluster__LoadBalancingPolicy: RoundRobin
+  ReverseProxy__Clusters__order-cluster__Destinations__destination1__Address: http://lesto-order:8080
+
+# These credentials are for local development only. Replace them in staging and
+# production with --set or, preferably, an external values file kept outside Git.
+secrets:
+  JWT_SECRET: "local-development-jwt-secret-change-before-deploy-0123456789"
+  INTERNAL_API_KEY: "local-development-internal-api-key"
+  POSTGRES_USER: lesto
+  POSTGRES_PASSWORD: "local-development-postgres-password"
+
+  # The current services assemble their connection strings from DB_HOST and the
+  # POSTGRES_* variables; these are provided for future chart/database integrations.
+  connectionStrings:
+    identity: "Host=lesto-postgres;Database=identitydb;Username=lesto;Password=local-development-postgres-password"
+    order: "Host=lesto-postgres;Database=orderdb;Username=lesto;Password=local-development-postgres-password"
+
+  ADMIN_EMAIL: admin@example.test
+  ADMIN_PASSWORD: "local-development-admin-password"
+  GESTOR_EMAIL: gestor@example.test
+  GESTOR_PASSWORD: "local-development-gestor-password"
+  ESTAFETA_EMAIL: estafeta@example.test
+  ESTAFETA_PASSWORD: "local-development-estafeta-password"
+  CLIENTE_EMAIL: cliente@example.test
+  CLIENTE_PASSWORD: "local-development-cliente-password"
+
+  LLM_API_KEY: "replace-with-a-local-development-llm-api-key"
