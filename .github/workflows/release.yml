@@ -39,6 +39,7 @@ jobs:
           - { service: gateway,  context: src/ApiGateway }
           - { service: identity, context: src/IdentityService }
           - { service: order,    context: src/OrderService }
+          - { service: orchestrator, context: src/OrchestratorService }
     steps:
       - uses: actions/checkout@v4
 

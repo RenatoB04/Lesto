@@ -102,3 +102,12 @@ To wipe the data: `kubectl delete pvc -n lesto --all`.
 Probes allow 5 s per check (liveness tolerates 6 failures, readiness 3), so a
 heavily loaded Minikube node does not restart pods needlessly. If pods still
 restart, give Minikube more CPU/memory (`minikube start --cpus=4 --memory=6144`).
+
+## Orchestrator and runtime changes
+
+The AI Orchestrator patches Deployments at runtime (replicas, resource limits),
+within the guardrails in `orchestrator.guardrails`. Helm values remain the
+source of truth. After the orchestrator has changed something, run
+`helm upgrade ... --force-conflicts` to reclaim those fields, which reverts
+replicas and resources to what `values.yaml` declares. The `managedFields` of
+each Deployment show the `lesto-orchestrator` field manager for its changes.

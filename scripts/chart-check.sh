@@ -35,7 +35,6 @@ assert_has "$OUT" 'INTERNAL_API_KEY:'
 assert_has "$OUT" 'POSTGRES_PASSWORD:'
 assert_has "$OUT" 'ADMIN_EMAIL:'
 assert_absent "$OUT" 'CONNECTION_STRING'
-assert_absent "$OUT" 'LLM_API_KEY'
 
 helm template demo chart/lesto -n lesto > "$OUT"
 assert_has "$OUT" 'DB_HOST: "demo-lesto-postgres"'
@@ -58,5 +57,54 @@ assert_has "$OUT" 'nodePort: 30080'
 
 assert_has "$OUT" 'timeoutSeconds: 5'
 assert_has "$OUT" 'failureThreshold: 6'
+
+# Orchestrator: deployment, least-privilege RBAC and secret isolation.
+helm template lesto chart/lesto -n lesto > "$OUT"
+assert_has "$OUT" 'kind: Role'
+assert_has "$OUT" 'kind: RoleBinding'
+assert_has "$OUT" 'serviceAccountName: lesto-orchestrator'
+assert_has "$OUT" 'deployments/scale'
+assert_has "$OUT" 'Guardrails__MaxReplicas: "5"'
+assert_has "$OUT" 'Guardrails__AllowedTargets__2: "order"'
+assert_has "$OUT" 'Llm__Model: "claude-opus-5-5"'
+assert_has "$OUT" 'orchestrator-cluster__Destinations__destination1__Address: "http://lesto-orchestrator:8080"'
+assert_has "$OUT" 'name: lesto-orchestrator-secret'
+
+# Split the render into documents (one file each) on '---'.
+DOCS="$(mktemp -d)"
+trap 'rm -f "$OUT"; rm -rf "$DOCS"' EXIT
+awk -v d="$DOCS" 'BEGIN{n=0} /^---$/{n++; next} {print > (d "/doc" n ".yaml")}' "$OUT"
+
+# LLM_API_KEY only in the orchestrator secret document.
+llm_docs=0
+for f in "$DOCS"/doc*.yaml; do
+  if grep -q 'LLM_API_KEY' "$f"; then
+    if grep -qF 'name: lesto-orchestrator-secret' "$f" && grep -q '^kind: Secret' "$f"; then
+      llm_docs=$((llm_docs + 1))
+    else
+      echo "FAIL: LLM_API_KEY found outside lesto-orchestrator-secret ($f)" >&2
+      exit 1
+    fi
+  fi
+  if grep -qF 'name: lesto-secret' "$f" && grep -q 'LLM_API_KEY' "$f"; then
+    echo "FAIL: LLM_API_KEY inside lesto-secret" >&2
+    exit 1
+  fi
+done
+if [ "$llm_docs" -ne 1 ]; then
+  echo "FAIL: expected LLM_API_KEY in exactly one document, found $llm_docs" >&2
+  exit 1
+fi
+
+# The Role must stay least-privilege.
+ROLE="$(mktemp)"
+for f in "$DOCS"/doc*.yaml; do
+  if grep -q '^kind: Role$' "$f"; then cp "$f" "$ROLE"; fi
+done
+[ -s "$ROLE" ] || { echo "FAIL: no Role document" >&2; exit 1; }
+assert_absent "$ROLE" 'delete'
+assert_absent "$ROLE" 'create'
+assert_absent "$ROLE" 'secrets'
+rm -f "$ROLE"
 
 echo "chart-check OK"

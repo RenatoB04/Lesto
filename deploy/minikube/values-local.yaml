@@ -17,3 +17,9 @@ order:
     repository: lesto-order
     tag: dev
     pullPolicy: Never
+
+orchestrator:
+  image:
+    repository: lesto-orchestrator
+    tag: dev
+    pullPolicy: Never

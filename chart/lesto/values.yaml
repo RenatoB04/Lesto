@@ -57,7 +57,7 @@ order:
       memory: 512Mi
   env: {}
 
-# Scaffold for the AI Orchestrator; no corresponding service exists in the source yet.
+# AI Orchestrator: changes Deployments at runtime within the guardrails below.
 orchestrator:
   replicaCount: 1
   image:
@@ -76,6 +76,13 @@ orchestrator:
       memory: 256Mi
   env: {}
   llmApiKey: "replace-with-a-local-development-llm-api-key"  # dev only
+  llmModel: claude-opus-5-5
+  guardrails:
+    allowedTargets: [gateway, identity, order]
+    minReplicas: 1
+    maxReplicas: 5
+    maxCpuLimit: "1"
+    maxMemoryLimit: 512Mi
 
 postgres:
   replicaCount: 1
