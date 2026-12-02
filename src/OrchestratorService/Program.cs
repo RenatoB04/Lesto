@@ -47,8 +47,9 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks();
 
-// Stubs: substituídos nas Tasks 9-11
-builder.Services.AddSingleton<IActionInterpreter, StubActionInterpreter>();
+// Stubs: substituídos nas Tasks 10-11
+builder.Services.AddSingleton<ILlmCompletion, AnthropicLlmCompletion>();
+builder.Services.AddSingleton<IActionInterpreter, LlmActionInterpreter>();
 builder.Services.AddSingleton<IGuardrails, StubGuardrails>();
 builder.Services.AddSingleton<IClusterClient, StubClusterClient>();
 builder.Services.AddScoped<CommandOrchestrator>();
