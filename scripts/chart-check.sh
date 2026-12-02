@@ -107,4 +107,18 @@ assert_absent "$ROLE" 'create'
 assert_absent "$ROLE" 'secrets'
 rm -f "$ROLE"
 
+# The orchestrator pod must restart when its secret changes (and only it).
+helm template lesto chart/lesto -n lesto > "$OUT"
+assert_has "$OUT" 'checksum/orchestrator-secret'
+if [ "$(grep -c 'checksum/orchestrator-secret' "$OUT")" -ne 1 ]; then
+  echo "FAIL: checksum/orchestrator-secret must appear exactly once (orchestrator only)" >&2
+  exit 1
+fi
+SUM_A="$(helm template lesto chart/lesto -n lesto --set orchestrator.llmApiKey=a | grep 'checksum/orchestrator-secret')"
+SUM_B="$(helm template lesto chart/lesto -n lesto --set orchestrator.llmApiKey=b | grep 'checksum/orchestrator-secret')"
+if [ -z "$SUM_A" ] || [ "$SUM_A" = "$SUM_B" ]; then
+  echo "FAIL: checksum/orchestrator-secret does not change with orchestrator.llmApiKey" >&2
+  exit 1
+fi
+
 echo "chart-check OK"

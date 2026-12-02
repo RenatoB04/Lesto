@@ -1,7 +1,8 @@
 {{/*
 Deployment for one Lesto component.
 Params (dict): root, component, values, waitForPostgres (bool), sharedSecret (bool),
-extraEnvFrom (list), extraEnv (list), serviceAccountName (string). All but
+extraEnvFrom (list), extraEnv (list), serviceAccountName (string),
+extraChecksums (dict: annotation name -> template path under the chart). All but
 root/component/values are optional.
 */}}
 {{- define "lesto.deployment" -}}
@@ -30,6 +31,9 @@ spec:
       annotations:
         checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
         checksum/secret: {{ include (print $root.Template.BasePath "/secret.yaml") $root | sha256sum }}
+        {{- range $ann, $tpl := (.extraChecksums | default dict) }}
+        {{ $ann }}: {{ include (print $root.Template.BasePath "/" $tpl) $root | sha256sum }}
+        {{- end }}
     spec:
       {{- if .serviceAccountName }}
       serviceAccountName: {{ .serviceAccountName }}
