@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using OrchestratorService.Services;
-using OrchestratorService.Services.Stubs;
+using k8s;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,7 +47,6 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks();
 
-// Stub restante: IClusterClient (Task 11)
 builder.Services.AddSingleton<ILlmCompletion, AnthropicLlmCompletion>();
 builder.Services.AddSingleton<IActionInterpreter, LlmActionInterpreter>();
 builder.Services.AddOptions<GuardrailOptions>()
@@ -55,7 +54,14 @@ builder.Services.AddOptions<GuardrailOptions>()
     .Validate(GuardrailOptions.IsValid, "Guardrails configuration is invalid")
     .ValidateOnStart();
 builder.Services.AddSingleton<IGuardrails, Guardrails>();
-builder.Services.AddSingleton<IClusterClient, StubClusterClient>();
+builder.Services.AddSingleton<Func<IKubernetes>>(_ => () =>
+{
+    var config = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("KUBERNETES_SERVICE_HOST"))
+        ? KubernetesClientConfiguration.BuildConfigFromConfigFile()
+        : KubernetesClientConfiguration.InClusterConfig();
+    return new Kubernetes(config);
+});
+builder.Services.AddSingleton<IClusterClient, KubernetesClusterClient>();
 builder.Services.AddScoped<CommandOrchestrator>();
 
 builder.Services.AddEndpointsApiExplorer();
