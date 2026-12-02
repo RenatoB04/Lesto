@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using OrchestratorService.Exceptions;
@@ -103,6 +104,48 @@ public class CommandOrchestratorTests
 
         Assert.Equal(503, o.StatusCode);
         Assert.Equal("cluster down", o.Body.Reason);
+    }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Entries.Add((logLevel, formatter(state, exception)));
+    }
+
+    [Fact]
+    public async Task UnexpectedClusterException_Returns500_AndLogsOnce()
+    {
+        var logger = new RecordingLogger<CommandOrchestrator>();
+        Interprets(new ClusterAction(ActionTypes.Scale, "order", 3));
+        _guardrails.Setup(g => g.ValidateAsync(It.IsAny<ClusterAction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GuardrailResult.Allow());
+        _cluster.Setup(c => c.ScaleAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("boom"));
+        var sut = new CommandOrchestrator(_interpreter.Object, _guardrails.Object, _cluster.Object, logger);
+
+        var o = await sut.ExecuteAsync("scale order to 3", "u", CancellationToken.None);
+
+        Assert.Equal(500, o.StatusCode);
+        Assert.Equal("rejected", o.Body.Decision);
+        Assert.Equal("Internal error", o.Body.Reason);
+        Assert.Single(logger.Entries, e => e.Level == LogLevel.Information);
+        Assert.Single(logger.Entries, e => e.Level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task RequestCancelled_Propagates()
+    {
+        using var cts = new CancellationTokenSource();
+        Interprets(new ClusterAction(ActionTypes.Scale, "order", 3));
+        _guardrails.Setup(g => g.ValidateAsync(It.IsAny<ClusterAction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GuardrailResult.Allow());
+        _cluster.Setup(c => c.ScaleAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Returns(() => { cts.Cancel(); throw new OperationCanceledException(cts.Token); });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => Sut().ExecuteAsync("x", "u", cts.Token));
     }
 
     [Theory]

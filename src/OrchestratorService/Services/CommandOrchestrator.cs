@@ -52,6 +52,11 @@ public sealed class CommandOrchestrator(IActionInterpreter interpreter, IGuardra
             {
                 return Rejected(503, action, ex.Message);
             }
+            catch (Exception ex) when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
+            {
+                logger.LogError(ex, "Unexpected error executing orchestrator command");
+                return Rejected(500, action, "Internal error");
+            }
         }
     }
 
