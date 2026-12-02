@@ -119,8 +119,8 @@ secrets:
   # The current services assemble their connection strings from DB_HOST and the
   # POSTGRES_* variables; these are provided for future chart/database integrations.
   connectionStrings:
-    identity: "Host=lesto-postgres;Database=identitydb;Username=lesto;Password=local-development-postgres-password"
-    order: "Host=lesto-postgres;Database=orderdb;Username=lesto;Password=local-development-postgres-password"
+    identity: "Host=lesto-postgres;Port=5432;Database=identitydb;Username=lesto;Password=local-development-postgres-password"
+    order: "Host=lesto-postgres;Port=5432;Database=orderdb;Username=lesto;Password=local-development-postgres-password"
 
   ADMIN_EMAIL: admin@example.test
   ADMIN_PASSWORD: "local-development-admin-password"
