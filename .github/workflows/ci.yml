@@ -22,6 +22,8 @@ jobs:
         run: dotnet test Lesto.slnx -c Release --no-build
 
       - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.2
 
       - name: Chart checks
         run: bash scripts/chart-check.sh
