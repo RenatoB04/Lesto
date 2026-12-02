@@ -47,10 +47,11 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks();
 
-// Stubs: substituídos nas Tasks 10-11
+// Stub restante: IClusterClient (Task 11)
 builder.Services.AddSingleton<ILlmCompletion, AnthropicLlmCompletion>();
 builder.Services.AddSingleton<IActionInterpreter, LlmActionInterpreter>();
-builder.Services.AddSingleton<IGuardrails, StubGuardrails>();
+builder.Services.Configure<GuardrailOptions>(builder.Configuration.GetSection("Guardrails"));
+builder.Services.AddSingleton<IGuardrails, Guardrails>();
 builder.Services.AddSingleton<IClusterClient, StubClusterClient>();
 builder.Services.AddScoped<CommandOrchestrator>();
 
