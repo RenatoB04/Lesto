@@ -1,0 +1,6 @@
+NAME                              READY   STATUS    RESTARTS       AGE
+lesto-gateway-568d6478fb-vxl2h    1/1     Running   2 (2m6s ago)   6m17s
+lesto-identity-5955bdc999-dm4w5   1/1     Running   2 (2m6s ago)   6m17s
+lesto-order-5f56769f87-bn5jp      1/1     Running   2 (2m6s ago)   6m17s
+lesto-order-5f56769f87-lxd68      1/1     Running   2 (2m6s ago)   6m17s
+lesto-postgres-0                  1/1     Running   0              5m31s

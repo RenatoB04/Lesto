@@ -51,7 +51,8 @@ Use `Ctrl+C` to stop the monitor.
 
 The Gateway is available at `http://localhost:5000` and distributes Order
 Service routes using Round Robin. The `X-Served-By` header identifies the
-responding instance.
+Gateway pod; the Order Service instance that handled the request is in the
+`X-Order-Instance` header.
 
 This demonstration does not guarantee transparent failover: YARP is not
 configured with retries or a circuit breaker. During the restart, some requests
