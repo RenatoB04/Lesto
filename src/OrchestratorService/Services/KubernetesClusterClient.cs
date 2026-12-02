@@ -36,7 +36,7 @@ public sealed class KubernetesClusterClient(Func<IKubernetes> clientFactory, ILo
         {
             var (ns, name) = await RequireDeploymentAsync(target, ct);
             var patch = new V1Patch($"{{\"spec\":{{\"replicas\":{replicas}}}}}", V1Patch.PatchType.MergePatch);
-            await _client.Value.AppsV1.PatchNamespacedDeploymentScaleAsync(patch, name, ns, cancellationToken: ct);
+            await _client.Value.AppsV1.PatchNamespacedDeploymentScaleAsync(patch, name, ns, fieldManager: "lesto-orchestrator", cancellationToken: ct);
             return $"Deployment '{name}' scaled to {replicas} replicas";
         }, ct);
 
@@ -62,7 +62,7 @@ public sealed class KubernetesClusterClient(Func<IKubernetes> clientFactory, ILo
                 }
             };
             var patch = new V1Patch(JsonSerializer.Serialize(body), V1Patch.PatchType.StrategicMergePatch);
-            await _client.Value.AppsV1.PatchNamespacedDeploymentAsync(patch, name, ns, cancellationToken: ct);
+            await _client.Value.AppsV1.PatchNamespacedDeploymentAsync(patch, name, ns, fieldManager: "lesto-orchestrator", cancellationToken: ct);
             return $"Deployment '{name}' resources updated (rolling update started)";
         }, ct);
 
