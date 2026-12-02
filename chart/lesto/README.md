@@ -96,3 +96,9 @@ helm uninstall lesto -n lesto
 
 The PVC survives the uninstall, so database data is kept for the next install.
 To wipe the data: `kubectl delete pvc -n lesto --all`.
+
+## Troubleshooting
+
+Probes allow 5 s per check (liveness tolerates 6 failures, readiness 3), so a
+heavily loaded Minikube node does not restart pods needlessly. If pods still
+restart, give Minikube more CPU/memory (`minikube start --cpus=4 --memory=6144`).

@@ -1,6 +1,6 @@
-NAME                              READY   STATUS    RESTARTS       AGE
-lesto-gateway-568d6478fb-vxl2h    1/1     Running   2 (2m6s ago)   6m17s
-lesto-identity-5955bdc999-dm4w5   1/1     Running   2 (2m6s ago)   6m17s
-lesto-order-5f56769f87-bn5jp      1/1     Running   2 (2m6s ago)   6m17s
-lesto-order-5f56769f87-lxd68      1/1     Running   2 (2m6s ago)   6m17s
-lesto-postgres-0                  1/1     Running   0              5m31s
+NAME                              READY   STATUS    RESTARTS     AGE
+lesto-gateway-6484d845f-d6q67     1/1     Running   0            3m19s
+lesto-identity-6c6775d996-2k2nm   0/1     Running   1 (4s ago)   3m19s
+lesto-order-6d64b58c4d-9nqpk      1/1     Running   0            3m4s
+lesto-order-6d64b58c4d-fff8b      1/1     Running   0            3m19s
+lesto-postgres-0                  1/1     Running   0            9m17s

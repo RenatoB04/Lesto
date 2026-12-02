@@ -56,4 +56,7 @@ assert_has "$OUT" 'name: lesto-gateway'
 assert_has "$OUT" 'type: NodePort'
 assert_has "$OUT" 'nodePort: 30080'
 
+assert_has "$OUT" 'timeoutSeconds: 5'
+assert_has "$OUT" 'failureThreshold: 6'
+
 echo "chart-check OK"
