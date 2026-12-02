@@ -75,6 +75,7 @@ orchestrator:
       cpu: 300m
       memory: 256Mi
   env: {}
+  llmApiKey: "replace-with-a-local-development-llm-api-key"  # dev only
 
 postgres:
   replicaCount: 1
@@ -94,19 +95,15 @@ postgres:
       memory: 512Mi
   env: {}
 
-# Non-sensitive configuration. These values assume a release named "lesto" and
-# the corresponding service names; update them if those names change.
+# Static, non-sensitive configuration. Service addresses (DB_HOST,
+# IDENTITY_API_URL, YARP destinations) are computed in templates/configmap.yaml.
 config:
   ASPNETCORE_HTTP_PORTS: "8080"
-  DB_HOST: lesto-postgres
-  IDENTITY_API_URL: http://lesto-identity:8080
   OSRM_BASE_URL: https://router.project-osrm.org
   NOMINATIM_BASE_URL: https://nominatim.openstreetmap.org
   Jwt__Issuer: LestoIdentityService
   Jwt__Audience: LestoApiGateway
-  ReverseProxy__Clusters__identity-cluster__Destinations__destination1__Address: http://lesto-identity:8080
   ReverseProxy__Clusters__order-cluster__LoadBalancingPolicy: RoundRobin
-  ReverseProxy__Clusters__order-cluster__Destinations__destination1__Address: http://lesto-order:8080
 
 # These credentials are for local development only. Replace them in staging and
 # production with --set or, preferably, an external values file kept outside Git.
@@ -116,12 +113,6 @@ secrets:
   POSTGRES_USER: lesto
   POSTGRES_PASSWORD: "local-development-postgres-password"
 
-  # The current services assemble their connection strings from DB_HOST and the
-  # POSTGRES_* variables; these are provided for future chart/database integrations.
-  connectionStrings:
-    identity: "Host=lesto-postgres;Port=5432;Database=identitydb;Username=lesto;Password=local-development-postgres-password"
-    order: "Host=lesto-postgres;Port=5432;Database=orderdb;Username=lesto;Password=local-development-postgres-password"
-
   ADMIN_EMAIL: admin@example.test
   ADMIN_PASSWORD: "local-development-admin-password"
   GESTOR_EMAIL: gestor@example.test
@@ -130,5 +121,3 @@ secrets:
   ESTAFETA_PASSWORD: "local-development-estafeta-password"
   CLIENTE_EMAIL: cliente@example.test
   CLIENTE_PASSWORD: "local-development-cliente-password"
-
-  LLM_API_KEY: "replace-with-a-local-development-llm-api-key"

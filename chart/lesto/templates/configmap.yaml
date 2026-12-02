@@ -5,6 +5,11 @@ metadata:
   labels:
     {{- include "lesto.componentLabels" (dict "root" . "component" "config") | nindent 4 }}
 data:
+  # Service addresses are computed from the release name.
+  DB_HOST: {{ include "lesto.componentName" (dict "root" . "component" "postgres") | quote }}
+  IDENTITY_API_URL: {{ include "lesto.serviceUrl" (dict "root" . "component" "identity") | quote }}
+  ReverseProxy__Clusters__identity-cluster__Destinations__destination1__Address: {{ include "lesto.serviceUrl" (dict "root" . "component" "identity") | quote }}
+  ReverseProxy__Clusters__order-cluster__Destinations__destination1__Address: {{ include "lesto.serviceUrl" (dict "root" . "component" "order") | quote }}
 {{- range $key, $value := .Values.config }}
   {{ $key }}: {{ $value | quote }}
 {{- end }}

@@ -48,3 +48,18 @@ Pass a dict containing "root" (the Helm context) and "component".
 {{- define "lesto.componentLabels" -}}
 {{ include "lesto.labels" . }}
 {{- end -}}
+
+{{/*
+Name of a component's Service/workload: <fullname>-<component>.
+Pass a dict containing "root" (the Helm context) and "component".
+*/}}
+{{- define "lesto.componentName" -}}
+{{- printf "%s-%s" (include "lesto.fullname" .root) (required "component is required" .component) -}}
+{{- end -}}
+
+{{/*
+In-cluster HTTP URL of a component (all application services listen on 8080).
+*/}}
+{{- define "lesto.serviceUrl" -}}
+{{- printf "http://%s:8080" (include "lesto.componentName" .) -}}
+{{- end -}}
