@@ -41,4 +41,15 @@ helm template demo chart/lesto -n lesto > "$OUT"
 assert_has "$OUT" 'DB_HOST: "demo-lesto-postgres"'
 assert_has "$OUT" 'IDENTITY_API_URL: "http://demo-lesto-identity:8080"'
 
+helm template lesto chart/lesto -n lesto > "$OUT"
+assert_has "$OUT" 'kind: Deployment'
+assert_has "$OUT" 'name: lesto-identity'
+assert_has "$OUT" 'name: lesto-order'
+assert_has "$OUT" 'replicas: 2'
+assert_has "$OUT" 'wait-for-postgres'
+assert_has "$OUT" 'checksum/config'
+assert_has "$OUT" 'checksum/secret'
+assert_has "$OUT" 'path: /health/ready'
+assert_has "$OUT" 'app.kubernetes.io/component: "order"'
+
 echo "chart-check OK"

@@ -1,0 +1,19 @@
+# Local Minikube overrides: images are built by scripts/minikube-images.sh
+# and loaded into the cluster, so they must never be pulled.
+gateway:
+  image:
+    repository: lesto-gateway
+    tag: dev
+    pullPolicy: Never
+
+identity:
+  image:
+    repository: lesto-identity
+    tag: dev
+    pullPolicy: Never
+
+order:
+  image:
+    repository: lesto-order
+    tag: dev
+    pullPolicy: Never
