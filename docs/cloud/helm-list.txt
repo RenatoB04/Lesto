@@ -1,2 +1,2 @@
-NAME 	NAMESPACE	REVISION	UPDATED                            	STATUS  	CHART      	APP VERSION
-lesto	lesto    	2       	2026-12-02 12:25:30.62519 +0000 UTC	deployed	lesto-0.1.0	1.0.0      
+NAME 	NAMESPACE	REVISION	UPDATED                             	STATUS  	CHART      	APP VERSION
+lesto	lesto    	6       	2026-12-02 12:58:24.287079 +0000 UTC	deployed	lesto-0.1.0	1.0.0      
