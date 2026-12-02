@@ -39,8 +39,8 @@ public sealed class Guardrails(IOptions<GuardrailOptions> options, IClusterClien
 
         return AtLeastOneResourceValue(action)
             ?? QuantitiesAreValid(action)
-            ?? RequestNotAboveLimit(Effective(action, current))
-            ?? LimitsWithinCeiling(Effective(action, current))
+            ?? RequestNotAboveLimit(target, Effective(action, current))
+            ?? LimitsWithinCeiling(target, Effective(action, current))
             ?? GuardrailResult.Allow();
     }
 
@@ -88,16 +88,34 @@ public sealed class Guardrails(IOptions<GuardrailOptions> options, IClusterClien
     }
 
     // Rule 7: effective spec = given fields override current ones; compare only when both sides exist.
-    private static GuardrailResult? RequestNotAboveLimit(ResourceSpec e) =>
-        Exceeds(e.CpuRequest, e.CpuLimit) ? GuardrailResult.Deny("cpuRequest must be less than or equal to cpuLimit")
-        : Exceeds(e.MemoryRequest, e.MemoryLimit) ? GuardrailResult.Deny("memoryRequest must be less than or equal to memoryLimit")
-        : null;
+    // Given values were validated by rule 6, so an unparseable value here came from the cluster: fail closed.
+    private static GuardrailResult? RequestNotAboveLimit(string target, ResourceSpec e)
+    {
+        if (Unreadable(e.CpuRequest, e.CpuLimit) || Unreadable(e.MemoryRequest, e.MemoryLimit))
+            return CurrentUnreadable(target);
+        return Exceeds(e.CpuRequest, e.CpuLimit) ? GuardrailResult.Deny("cpuRequest must be less than or equal to cpuLimit")
+            : Exceeds(e.MemoryRequest, e.MemoryLimit) ? GuardrailResult.Deny("memoryRequest must be less than or equal to memoryLimit")
+            : null;
+    }
 
-    // Rule 8
-    private GuardrailResult? LimitsWithinCeiling(ResourceSpec e) =>
-        Exceeds(e.CpuLimit, _opt.MaxCpuLimit) ? GuardrailResult.Deny($"cpuLimit exceeds the maximum of {_opt.MaxCpuLimit}")
-        : Exceeds(e.MemoryLimit, _opt.MaxMemoryLimit) ? GuardrailResult.Deny($"memoryLimit exceeds the maximum of {_opt.MaxMemoryLimit}")
-        : null;
+    // Rule 8: fails closed when the configured ceiling (or a current limit from the cluster) cannot be parsed.
+    private GuardrailResult? LimitsWithinCeiling(string target, ResourceSpec e)
+    {
+        if (TryParse(_opt.MaxCpuLimit) is null || TryParse(_opt.MaxMemoryLimit) is null)
+            return GuardrailResult.Deny("Guardrail configuration is invalid");
+        if (Unreadable(e.CpuLimit, _opt.MaxCpuLimit) || Unreadable(e.MemoryLimit, _opt.MaxMemoryLimit))
+            return CurrentUnreadable(target);
+        return Exceeds(e.CpuLimit, _opt.MaxCpuLimit) ? GuardrailResult.Deny($"cpuLimit exceeds the maximum of {_opt.MaxCpuLimit}")
+            : Exceeds(e.MemoryLimit, _opt.MaxMemoryLimit) ? GuardrailResult.Deny($"memoryLimit exceeds the maximum of {_opt.MaxMemoryLimit}")
+            : null;
+    }
+
+    private static GuardrailResult CurrentUnreadable(string target) =>
+        GuardrailResult.Deny($"Current resources of '{target}' could not be read");
+
+    // True when both sides exist but at least one cannot be parsed.
+    private static bool Unreadable(string? a, string? b) =>
+        a is not null && b is not null && (TryParse(a) is null || TryParse(b) is null);
 
     private static ResourceSpec Effective(ClusterAction a, ResourceSpec? cur) => new(
         a.CpuRequest ?? cur?.CpuRequest, a.CpuLimit ?? cur?.CpuLimit,
@@ -112,7 +130,7 @@ public sealed class Guardrails(IOptions<GuardrailOptions> options, IClusterClien
     /// the constructor throws on malformed text, and we additionally reject negative values
     /// and strings whose canonical form is empty.
     /// </summary>
-    private static decimal? TryParse(string value)
+    internal static decimal? TryParse(string value)
     {
         try
         {

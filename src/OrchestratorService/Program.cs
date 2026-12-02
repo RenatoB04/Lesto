@@ -50,7 +50,10 @@ builder.Services.AddHealthChecks();
 // Stub restante: IClusterClient (Task 11)
 builder.Services.AddSingleton<ILlmCompletion, AnthropicLlmCompletion>();
 builder.Services.AddSingleton<IActionInterpreter, LlmActionInterpreter>();
-builder.Services.Configure<GuardrailOptions>(builder.Configuration.GetSection("Guardrails"));
+builder.Services.AddOptions<GuardrailOptions>()
+    .Bind(builder.Configuration.GetSection("Guardrails"))
+    .Validate(GuardrailOptions.IsValid, "Guardrails configuration is invalid")
+    .ValidateOnStart();
 builder.Services.AddSingleton<IGuardrails, Guardrails>();
 builder.Services.AddSingleton<IClusterClient, StubClusterClient>();
 builder.Services.AddScoped<CommandOrchestrator>();

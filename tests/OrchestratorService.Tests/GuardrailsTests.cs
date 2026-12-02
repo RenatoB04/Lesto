@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -180,15 +181,57 @@ public class GuardrailsTests
     }
 
     [Fact]
-    public void Options_BoundFromConfiguration_ReplaceTargetsInsteadOfAppending()
+    public async Task Options_BoundFromConfiguration_ReplaceTargetsInsteadOfAppending()
     {
-        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+        var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Guardrails:AllowedTargets:0"] = "order" })
             .Build();
         var opts = config.GetSection("Guardrails").Get<GuardrailOptions>()!;
-        var cluster = new Mock<IClusterClient>();
-        var sut = new Guardrails(Options.Create(opts), cluster.Object);
-        var r = sut.ValidateAsync(Scale(2, "identity"), default).Result;
-        Assert.False(r.IsAllowed);
+        Assert.Equal(["order"], opts.EffectiveAllowedTargets);
+        var sut = new Guardrails(Options.Create(opts), new Mock<IClusterClient>().Object);
+        await AssertDenied(await sut.ValidateAsync(Scale(2, "identity"), default), "Target 'identity' is not allowed");
+    }
+
+    [Fact]
+    public async Task Ceiling_Unparseable_DeniedFailClosed()
+    {
+        var (sut, _) = Build(new GuardrailOptions { MaxCpuLimit = "1 core" });
+        await AssertDenied(
+            await sut.ValidateAsync(new ClusterAction(ActionTypes.SetResources, "order", CpuLimit: "500m"), default),
+            "Guardrail configuration is invalid");
+    }
+
+    [Fact]
+    public async Task CurrentRequest_Unparseable_Denied()
+    {
+        var (sut, cluster) = Build();
+        cluster.Setup(c => c.GetResourcesAsync("order", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ResourceSpec("garbage", "300m", "128Mi", "256Mi"));
+        await AssertDenied(
+            await sut.ValidateAsync(new ClusterAction(ActionTypes.SetResources, "order", CpuLimit: "500m"), default),
+            "Current resources of 'order' could not be read");
+    }
+
+    [Theory]
+    [InlineData("1 core", "512Mi", 1, 5, false)]
+    [InlineData("1", "", 1, 5, false)]
+    [InlineData("1", "512Mi", 0, 5, false)]
+    [InlineData("1", "512Mi", 6, 5, false)]
+    [InlineData("1", "512Mi", 1, 5, true)]
+    public void Options_Validation(string cpu, string mem, int min, int max, bool valid)
+    {
+        var o = new GuardrailOptions { MaxCpuLimit = cpu, MaxMemoryLimit = mem, MinReplicas = min, MaxReplicas = max };
+        Assert.Equal(valid, GuardrailOptions.IsValid(o));
+    }
+
+    [Fact]
+    public void Options_InvalidConfiguration_ThrowsOnResolve()
+    {
+        var services = new ServiceCollection();
+        services.AddOptions<GuardrailOptions>()
+            .Configure(o => o.MaxCpuLimit = "1 core")
+            .Validate(GuardrailOptions.IsValid, "invalid");
+        using var sp = services.BuildServiceProvider();
+        Assert.Throws<OptionsValidationException>(() => sp.GetRequiredService<IOptions<GuardrailOptions>>().Value);
     }
 }

@@ -15,4 +15,10 @@ public sealed class GuardrailOptions
     public string MaxMemoryLimit { get; set; } = "512Mi";
 
     public string[] EffectiveAllowedTargets => AllowedTargets.Length > 0 ? AllowedTargets : DefaultAllowedTargets;
+
+    /// <summary>Startup validation: ceilings parse as non-negative quantities and 1 &lt;= Min &lt;= Max.</summary>
+    public static bool IsValid(GuardrailOptions o) =>
+        Guardrails.TryParse(o.MaxCpuLimit) is not null
+        && Guardrails.TryParse(o.MaxMemoryLimit) is not null
+        && o.MinReplicas >= 1 && o.MinReplicas <= o.MaxReplicas;
 }
