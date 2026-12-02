@@ -52,4 +52,8 @@ assert_has "$OUT" 'checksum/secret'
 assert_has "$OUT" 'path: /health/ready'
 assert_has "$OUT" 'app.kubernetes.io/component: "order"'
 
+assert_has "$OUT" 'name: lesto-gateway'
+assert_has "$OUT" 'type: NodePort'
+assert_has "$OUT" 'nodePort: 30080'
+
 echo "chart-check OK"
