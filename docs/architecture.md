@@ -76,8 +76,9 @@ inside the private Docker network.
 ## Scalability demonstration
 
 `order-service-1` and `order-service-2` use the same image. YARP distributes
-Gateway requests using Round Robin. The response header `X-Served-By` can be
-used to identify the responding instance.
+Gateway requests using Round Robin. The response header `X-Served-By` identifies
+the Gateway pod, and `X-Order-Instance` identifies the Order pod that handled
+the request.
 
 This demonstrates horizontal deployment, but it is not transparent failover:
 the current Gateway configuration has no retry or circuit-breaker policy.

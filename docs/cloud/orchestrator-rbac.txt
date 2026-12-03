@@ -1,0 +1,5 @@
+kubectl auth can-i delete deployments --as=system:serviceaccount:lesto:lesto-orchestrator -n lesto => no
+kubectl auth can-i patch deployments --as=system:serviceaccount:lesto:lesto-orchestrator -n lesto => yes
+kubectl auth can-i get secrets --as=system:serviceaccount:lesto:lesto-orchestrator -n lesto => no
+kubectl auth can-i patch deployments/scale --as=system:serviceaccount:lesto:lesto-orchestrator -n lesto => yes
+kubectl auth can-i create deployments --as=system:serviceaccount:lesto:lesto-orchestrator -n lesto => no

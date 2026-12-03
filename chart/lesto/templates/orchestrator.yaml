@@ -1,0 +1,4 @@
+{{- $fullname := include "lesto.fullname" . -}}
+{{ include "lesto.deployment" (dict "root" . "component" "orchestrator" "values" .Values.orchestrator "waitForPostgres" false "sharedSecret" false "extraChecksums" (dict "checksum/orchestrator-secret" "orchestrator-secret.yaml") "serviceAccountName" (printf "%s-orchestrator" $fullname) "extraEnvFrom" (list (dict "secretRef" (dict "name" (printf "%s-orchestrator-secret" $fullname)))) "extraEnv" (list (dict "name" "NAMESPACE" "valueFrom" (dict "fieldRef" (dict "fieldPath" "metadata.namespace"))))) }}
+---
+{{ include "lesto.service" (dict "root" . "component" "orchestrator" "values" .Values.orchestrator) }}

@@ -1,0 +1,3 @@
+{{ include "lesto.deployment" (dict "root" . "component" "identity" "values" .Values.identity "waitForPostgres" true "sharedSecret" true) }}
+---
+{{ include "lesto.service" (dict "root" . "component" "identity" "values" .Values.identity) }}

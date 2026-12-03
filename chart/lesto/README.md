@@ -1,102 +1,167 @@
-# Chart Helm do Lesto
+# Lesto Helm chart
 
-Este chart instala o Gateway, os serviços Identity e Order e uma instância
-PostgreSQL. Os nomes predefinidos da ConfigMap e dos serviços assumem o release
-`lesto`; use esse nome para que os endereços internos (`lesto-postgres`,
-`lesto-identity` e `lesto-order`) coincidam com a configuração.
+Deploys Postgres (StatefulSet + 1Gi PVC), Identity, Order (2 replicas), the AI
+Orchestrator and the Gateway (NodePort 30080) into a Kubernetes cluster.
 
-## Pré-requisitos
+## Prerequisites
 
-Instale Docker, Minikube, `kubectl` e Helm. A partir da raiz do repositório,
-inicie um cluster Minikube limpo:
+- [Minikube](https://minikube.sigs.k8s.io/) (docker driver), [Helm](https://helm.sh/) 4 (CI pins v4.3.2; `--force-conflicts` below needs Helm 4, Helm 3 does not have it), `kubectl`
+- Docker (only needed to build the local images)
 
-```shell
-minikube start --cpus 2 --memory=4096
+```bash
+minikube start --cpus=2 --memory=4096
 ```
 
-O chart cria o PostgreSQL, as bases `identitydb` e `orderdb`, os Services e a
-ConfigMap/Secret necessários. O Minikube fornece armazenamento persistente para
-o PVC do PostgreSQL. Os serviços Identity e Order aguardam o PostgreSQL antes
-de arrancar; não é necessário criar manualmente as bases ou os recursos.
+## Install
 
-## Imagens locais
+Once a release is published to the registry, a single command is enough:
 
-Antes de as imagens estarem publicadas no Docker Hub, construa-as a partir da
-raiz do repositório:
-
-```shell
-docker build -t utilizador/lesto-gateway:latest .\src\ApiGateway
-docker build -t utilizador/lesto-identity:latest .\src\IdentityService
-docker build -t utilizador/lesto-order:latest .\src\OrderService
-```
-
-Carregue as três imagens no Minikube:
-
-```shell
-minikube image load utilizador/lesto-gateway:latest
-minikube image load utilizador/lesto-identity:latest
-minikube image load utilizador/lesto-order:latest
-```
-
-Os valores predefinidos usam `image.pullPolicy: IfNotPresent`, por isso o
-Kubernetes usa as imagens já carregadas. Depois de as imagens serem publicadas
-no Docker Hub, serão obtidas automaticamente quando não existirem no Minikube.
-`utilizador` é o namespace de exemplo; substitua-o pelo namespace usado na
-publicação das imagens, se for diferente.
-
-## Instalação
-
-Instale o chart com um só comando:
-
-```shell
+```bash
 helm install lesto ./chart/lesto -n lesto --create-namespace
 ```
 
-Acompanhe o arranque dos Pods:
+Until the first release tag is pushed, the `marcobarbosa2209/lesto-*` images in
+`values.yaml` do not exist on Docker Hub yet, so build the images locally, load
+them into Minikube and use the local overrides:
 
-```shell
-kubectl get pods -n lesto -w
+```bash
+bash scripts/minikube-images.sh
+helm install lesto ./chart/lesto -n lesto --create-namespace \
+  -f deploy/minikube/values-local.yaml
 ```
 
-## URL do Gateway
+`values-local.yaml` uses `lesto-<service>:dev` with `pullPolicy: Never`.
 
-Obtenha o URL local do Service NodePort:
+## Gateway URL
 
-```shell
+```bash
 minikube service lesto-gateway -n lesto --url
 ```
 
-Use o host e a porta do URL devolvido para verificar o endpoint de saúde
-(substitua o exemplo pelo URL mostrado no seu terminal):
+With the docker driver on macOS and Windows, this command stays running while
+it opens a tunnel; leave it open in its own terminal and use the printed URL
+(`http://127.0.0.1:<port>`). On Windows, test the health endpoint from another
+PowerShell terminal, replacing `<port>` with the port in the printed URL:
 
-```shell
-curl.exe "http://127.0.0.1:PORT/health/live"
+```powershell
+curl.exe "http://127.0.0.1:<port>/health/live"
+Invoke-WebRequest "http://127.0.0.1:<port>/health/live"
 ```
 
-## Personalização
+Quick check (seed admin: `admin@example.test` / `local-development-admin-password`):
 
-Os valores também podem ser alterados com `helm upgrade --install`. Por
-exemplo, para ajustar réplicas, recursos e substituir os segredos locais:
-
-```shell
-helm upgrade --install lesto ./chart/lesto -n lesto --create-namespace --set order.replicaCount=3 --set order.resources.limits.cpu=500m --set order.resources.limits.memory=512Mi --set secrets.JWT_SECRET=replace-with-a-random-secret --set secrets.POSTGRES_PASSWORD=replace-with-a-strong-password
+```bash
+URL=http://127.0.0.1:<port>
+curl -s -X POST $URL/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.test","password":"local-development-admin-password"}'
 ```
 
-Os segredos predefinidos em `values.yaml` destinam-se apenas a desenvolvimento.
-Substitua-os por valores fortes antes de qualquer utilização fora do ambiente
-local.
+## Seeing load balancing
 
-## Desinstalação
+Every Gateway response carries `X-Served-By` (Gateway pod) and Order responses
+carry `X-Order-Instance` (Order pod). The Gateway balances per TCP connection to the Order service, and it keeps
+upstream connections pooled for up to 30 s, so a burst of requests usually lands
+on one Order pod. Sample over a few minutes (a request every 35 s or more) and
+compare the `X-Order-Instance` values; the pod is chosen each time the Gateway
+opens a new upstream connection, so you may need several samples:
 
-Remova o release:
+```bash
+for i in $(seq 1 10); do
+  curl -s -D - -o /dev/null -H "Authorization: Bearer $TOKEN" $URL/api/orders | grep -i x-order-instance
+  sleep 35
+done
+```
 
-```shell
+`TOKEN` is the `token` field returned by `/api/auth/login`.
+
+## Changing settings
+
+```bash
+helm upgrade lesto ./chart/lesto -n lesto -f deploy/minikube/values-local.yaml \
+  --set order.replicaCount=3 \
+  --set order.resources.limits.cpu=700m \
+  --set secrets.JWT_SECRET=<your-secret>
+```
+
+Or keep overrides in a file that is never committed:
+
+```bash
+helm upgrade lesto ./chart/lesto -n lesto -f deploy/minikube/values-local.yaml -f my-secrets.yaml
+```
+
+Changing `orchestrator.llmApiKey` restarts the orchestrator pod (and only it),
+because its Secret checksum is part of the pod template. If the orchestrator has
+patched Deployments at runtime, add `--force-conflicts` to reclaim those fields
+(see "Orchestrator and runtime changes" below).
+
+## Watching pods
+
+```bash
+kubectl get pods -n lesto -w
+```
+
+## Uninstall
+
+```bash
 helm uninstall lesto -n lesto
 ```
 
-O PVC do PostgreSQL persiste após a desinstalação. Para apagar também os dados,
-remova-o manualmente:
+The PVC survives the uninstall, so database data is kept for the next install.
+To wipe the data: `kubectl delete pvc -n lesto --all`.
 
-```shell
-kubectl delete pvc postgres-data-lesto-postgres-0 -n lesto
+## Troubleshooting
+
+Probes allow 5 s per check (liveness tolerates 6 failures, readiness 3), so a
+heavily loaded Minikube node does not restart pods needlessly. If pods still
+restart, give Minikube more CPU/memory (`minikube start --cpus=4 --memory=6144`).
+
+## Orchestrator
+
+The orchestrator turns an instruction in natural language into a change on a
+Deployment (replicas or resource limits), within the guardrails in
+`orchestrator.guardrails`. It needs an LLM API key, which goes only to the
+orchestrator pod (never to Order or Identity). The default in `values.yaml` is a
+placeholder, so supply a real one at install/upgrade time, either with `--set`:
+
+```bash
+helm upgrade --install lesto ./chart/lesto -n lesto -f deploy/minikube/values-local.yaml \
+  --set orchestrator.llmApiKey=<your-key>
 ```
+
+or in an untracked file (`-f my-secrets.yaml`) containing:
+
+```yaml
+orchestrator:
+  llmApiKey: <your-key>
+```
+
+Calling it needs an `Administrador` token, through the Gateway:
+
+```bash
+TOKEN=$(curl -s -X POST $URL/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.test","password":"local-development-admin-password"}' | jq -r .token)
+
+curl -s -X POST $URL/api/orchestrator/commands \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"instruction":"scale the order service to 3 replicas"}'
+```
+
+Status codes:
+
+| Code | Meaning |
+|---|---|
+| 200 | Applied: the response has the interpreted action and the result |
+| 400 | Empty instruction, or the instruction could not be mapped to a supported action |
+| 401 | Missing or invalid token |
+| 403 | Valid token, but the user is not `Administrador` |
+| 422 | Rejected by the guardrails (target not allowed, replicas or limits above the ceilings) |
+| 503 | The cluster (or LLM) call failed; nothing was applied |
+
+## Orchestrator and runtime changes
+
+The AI Orchestrator patches Deployments at runtime (replicas, resource limits),
+within the guardrails in `orchestrator.guardrails`. Helm values remain the
+source of truth. After the orchestrator has changed something, run
+`helm upgrade ... --force-conflicts` to reclaim those fields, which reverts
+replicas and resources to what `values.yaml` declares. The `managedFields` of
+each Deployment show the `lesto-orchestrator` field manager for its changes.
