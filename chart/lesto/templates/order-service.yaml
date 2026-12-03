@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "lesto.fullname" . }}-order
+  labels:
+    {{- include "lesto.componentLabels" (dict "root" . "component" "order") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    {{- include "lesto.selectorLabels" (dict "root" . "component" "order") | nindent 4 }}
