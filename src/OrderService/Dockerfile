@@ -1,9 +1,10 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
 WORKDIR /src
 COPY ["OrderService.csproj", "./"]
-RUN dotnet restore "OrderService.csproj"
+RUN dotnet restore "OrderService.csproj" -a $TARGETARCH
 COPY . .
-RUN dotnet publish "OrderService.csproj" -c Release -o /app/publish --no-restore
+RUN dotnet publish "OrderService.csproj" -c Release -o /app/publish --no-restore -a $TARGETARCH
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app

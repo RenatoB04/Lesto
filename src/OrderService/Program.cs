@@ -125,6 +125,13 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+var instanceName = Environment.GetEnvironmentVariable("INSTANCE_NAME") ?? Environment.MachineName;
+app.Use(async (context, next) =>
+{
+    context.Response.Headers["X-Order-Instance"] = instanceName;
+    await next();
+});
+
 // Ativar Swagger
 app.UseSwagger();
 app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Lesto Order API v1"));
@@ -133,7 +140,8 @@ app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Lesto Order
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<OrderDbContext>();
-    context.Database.Migrate();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Migrations");
+    MigrationRunner.MigrateWithRetry(() => context.Database.Migrate(), logger);
 }
 
 // 7. Configurar o Pipeline HTTP

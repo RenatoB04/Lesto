@@ -5,6 +5,20 @@ metadata:
   labels:
     {{- include "lesto.componentLabels" (dict "root" . "component" "config") | nindent 4 }}
 data:
+  # Service addresses are computed from the release name.
+  DB_HOST: {{ include "lesto.componentName" (dict "root" . "component" "postgres") | quote }}
+  IDENTITY_API_URL: {{ include "lesto.serviceUrl" (dict "root" . "component" "identity") | quote }}
+  ReverseProxy__Clusters__identity-cluster__Destinations__destination1__Address: {{ include "lesto.serviceUrl" (dict "root" . "component" "identity") | quote }}
+  ReverseProxy__Clusters__order-cluster__Destinations__destination1__Address: {{ include "lesto.serviceUrl" (dict "root" . "component" "order") | quote }}
+  ReverseProxy__Clusters__orchestrator-cluster__Destinations__destination1__Address: {{ include "lesto.serviceUrl" (dict "root" . "component" "orchestrator") | quote }}
+  Llm__Model: {{ .Values.orchestrator.llmModel | quote }}
+  {{- range $i, $t := .Values.orchestrator.guardrails.allowedTargets }}
+  Guardrails__AllowedTargets__{{ $i }}: {{ $t | quote }}
+  {{- end }}
+  Guardrails__MinReplicas: {{ .Values.orchestrator.guardrails.minReplicas | quote }}
+  Guardrails__MaxReplicas: {{ .Values.orchestrator.guardrails.maxReplicas | quote }}
+  Guardrails__MaxCpuLimit: {{ .Values.orchestrator.guardrails.maxCpuLimit | quote }}
+  Guardrails__MaxMemoryLimit: {{ .Values.orchestrator.guardrails.maxMemoryLimit | quote }}
 {{- range $key, $value := .Values.config }}
   {{ $key }}: {{ $value | quote }}
 {{- end }}

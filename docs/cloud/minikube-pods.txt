@@ -1,0 +1,7 @@
+NAME                                  READY   STATUS    RESTARTS   AGE
+lesto-gateway-5dddcf6fc5-dgwxl        1/1     Running   0          7m10s
+lesto-identity-5bbc59cf44-797dj       1/1     Running   0          7m10s
+lesto-orchestrator-6c4ff477d7-68w5t   1/1     Running   0          73s
+lesto-order-6c88c85664-7kklf          1/1     Running   0          7m10s
+lesto-order-6c88c85664-nqd46          1/1     Running   0          6m57s
+lesto-postgres-0                      1/1     Running   0          40m
