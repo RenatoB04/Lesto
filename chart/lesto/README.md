@@ -20,8 +20,9 @@ Once a release is published to the registry, a single command is enough:
 helm install lesto ./chart/lesto -n lesto --create-namespace
 ```
 
-Until then the `utilizador/lesto-*` images in `values.yaml` do not exist, so
-build the images locally, load them into Minikube and use the local overrides:
+Until the first release tag is pushed, the `marcobarbosa2209/lesto-*` images in
+`values.yaml` do not exist on Docker Hub yet, so build the images locally, load
+them into Minikube and use the local overrides:
 
 ```bash
 bash scripts/minikube-images.sh

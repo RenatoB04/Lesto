@@ -4,8 +4,8 @@ fullnameOverride: ""
 gateway:
   replicaCount: 1
   image:
-    # Replace "utilizador" with the Docker registry namespace that owns the image.
-    repository: utilizador/lesto-gateway
+    # Images are published to Docker Hub by .github/workflows/release.yml.
+    repository: marcobarbosa2209/lesto-gateway
     tag: "latest"
     pullPolicy: IfNotPresent
   service:
@@ -24,7 +24,7 @@ gateway:
 identity:
   replicaCount: 1
   image:
-    repository: utilizador/lesto-identity
+    repository: marcobarbosa2209/lesto-identity
     tag: "latest"
     pullPolicy: IfNotPresent
   service:
@@ -42,7 +42,7 @@ identity:
 order:
   replicaCount: 2
   image:
-    repository: utilizador/lesto-order
+    repository: marcobarbosa2209/lesto-order
     tag: "latest"
     pullPolicy: IfNotPresent
   service:
@@ -61,7 +61,7 @@ order:
 orchestrator:
   replicaCount: 1
   image:
-    repository: utilizador/lesto-orchestrator
+    repository: marcobarbosa2209/lesto-orchestrator
     tag: "latest"
     pullPolicy: IfNotPresent
   service:
