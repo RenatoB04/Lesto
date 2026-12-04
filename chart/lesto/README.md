@@ -38,15 +38,9 @@ helm install lesto ./chart/lesto -n lesto --create-namespace \
 minikube service lesto-gateway -n lesto --url
 ```
 
-With the docker driver on macOS and Windows, this command stays running while
-it opens a tunnel; leave it open in its own terminal and use the printed URL
-(`http://127.0.0.1:<port>`). On Windows, test the health endpoint from another
-PowerShell terminal, replacing `<port>` with the port in the printed URL:
-
-```powershell
-curl.exe "http://127.0.0.1:<port>/health/live"
-Invoke-WebRequest "http://127.0.0.1:<port>/health/live"
-```
+On macOS with the docker driver this command stays running (it opens a
+tunnel); leave it open in its own terminal and use the printed URL
+(`http://127.0.0.1:<port>`).
 
 Quick check (seed admin: `admin@example.test` / `local-development-admin-password`):
 
